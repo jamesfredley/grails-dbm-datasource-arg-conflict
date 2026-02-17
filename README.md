@@ -63,6 +63,36 @@ Caused by: java.lang.IllegalArgumentException: wrong number of arguments
 
 The `ConfigurationBuilder` expects `dataSource` to be a Map (with `url`, `username`, `password`, etc.) but Spring Boot's `CommandLinePropertySource` overwrites it with the String `"secondary"`.
 
+## Affected Commands
+
+This bug affects **every Grails command** that passes `--` prefixed arguments when run via Gradle's `ApplicationContextCommandTask`. The task spawns `GrailsApplicationContextCommandRunner` which passes ALL args to `SpringApplication.run()`.
+
+### Database Migration Plugin (30+ commands)
+
+All `dbm-*` commands accept these `--` options, all of which trigger the bug:
+
+| Option | Example | Effect When Intercepted |
+|--------|---------|------------------------|
+| `--dataSource=<name>` | `--dataSource=analytics` | Corrupts `dataSource` config (Map → String) |
+| `--contexts=<list>` | `--contexts=production` | Sets `contexts=production` property |
+| `--defaultSchema=<name>` | `--defaultSchema=public` | Sets `defaultSchema=public` property |
+| `--verbose` | `--verbose` | Sets `verbose=` property |
+| `--add` | `--add` | Sets `add=` property |
+
+### Spring Security Plugin
+
+| Command | Option | Effect |
+|---------|--------|--------|
+| `s2-quickstart` | `--groupClassName=RoleGroup` | Sets `groupClassName=RoleGroup` property |
+
+### Custom ApplicationCommand Implementations
+
+Any custom command (created via `grails create-command`) that accepts `--` options is affected when run via `./gradlew runCommand -Pargs="my-command --option=value"`.
+
+### GrailsApplicationScriptRunner (runScript task)
+
+The `runScript` Gradle task uses `GrailsApplicationScriptRunner`, which has the same `super.run(args)` pattern. If scripts are run with `--` args via `./gradlew runScript -Pargs="myscript.groovy --option=value"`, the same corruption occurs.
+
 ## Setup
 
 Two H2 in-memory databases (primary + secondary) with Liquibase migration changelogs:
